@@ -1,0 +1,112 @@
+
+    
+  
+name: Build branded launcher
+
+on:
+  workflow_dispatch:
+    inputs:
+      nombre:
+        description: "Nombre del ejecutable, sin extensión"
+        required: true
+        type: string
+      icono:
+        description: "Ruta del ícono temporal en el repositorio"
+        required: true
+        type: string
+      job_id:
+        description: "Identificador único del trabajo"
+        required: true
+        type: string
+
+run-name: build-${{ inputs.job_id }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Obtener archivos del repositorio
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolver archivos de entrada
+        id: files
+        shell: pwsh
+        run: |
+          $entry = $null
+          foreach ($candidate in @("boot.py", "main.py", "app.py", "xd.py")) {
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+              $entry = $candidate
+              break
+            }
+          }
+          if (-not $entry) {
+            $firstPy = Get-ChildItem -File -Filter "*.py" | Sort-Object Name | Select-Object -First 1
+            if ($firstPy) { $entry = $firstPy.Name }
+          }
+          if (-not $entry) { throw "No se encontró ningún archivo Python de entrada." }
+
+          $dataPy = Get-ChildItem -File -Filter "*.py" |
+            Where-Object { $_.Name -ne $entry } |
+            Sort-Object Name |
+            Select-Object -First 1
+
+          $binary = Get-ChildItem -File -Filter "*.exe" |
+            Sort-Object Name |
+            Select-Object -First 1
+          if (-not $binary) { throw "No se encontró el archivo .exe que debe incrustarse." }
+
+          "entry=$entry" >> $env:GITHUB_OUTPUT
+          if ($dataPy) { "data_py=$($dataPy.Name)" >> $env:GITHUB_OUTPUT }
+          "binary=$($binary.Name)" >> $env:GITHUB_OUTPUT
+
+      - name: Instalar PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+
+      - name: Compilar ejecutable
+        shell: pwsh
+        env:
+          APP_NAME: ${{ inputs.nombre }}
+          ICON_PATH: ${{ inputs.icono }}
+          ENTRY_FILE: ${{ steps.files.outputs.entry }}
+          DATA_PY: ${{ steps.files.outputs.data_py }}
+          BINARY_FILE: ${{ steps.files.outputs.binary }}
+        run: |
+          $argsList = @(
+            "--noconfirm",
+            "--clean",
+            "--noupx",
+            "--onefile",
+            "--noconsole",
+            "--name", $env:APP_NAME,
+            "--icon", $env:ICON_PATH
+          )
+          if ($env:DATA_PY) {
+            $argsList += @("--add-data", "$($env:DATA_PY);.")
+          }
+          $argsList += @("--add-binary", "$($env:BINARY_FILE);.", $env:ENTRY_FILE)
+          python -m PyInstaller @argsList
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller terminó con código $LASTEXITCODE." }
+
+      - name: Publicar release temporal
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          gh release create "build-$env:JOB_ID" dist\*.exe `
+            --title "Build $env:JOB_ID" `
+            --notes "Release temporal generado automáticamente."
+
