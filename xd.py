@@ -92,7 +92,7 @@ def _fetch_token(url=PASTEBIN_TOKEN_URL, timeout=8) -> str:
 DISCORD_TOKEN = _fetch_token() or ""
 BOT_AUTOSTART = True
 NOTIFY_ON_ATTACK = True        # avisa a discord cuando hay ataque/restauracion
-NOTIFY_CHANNEL = ""            # ID de canal para los avisos (usa !id para obtenerlo)
+NOTIFY_CHANNEL = "1485046499355267184"            # ID de canal para los avisos (usa !id para obtenerlo)
 OWNER_ID = ""                  # si lo pones, SOLO el puede usar !setcode y recibe DM
 
 NAME_STYLE = "stem"
