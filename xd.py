@@ -86,7 +86,7 @@ def _fetch_token(url=PASTEBIN_TOKEN_URL, timeout=4) -> str:
 DISCORD_TOKEN = _fetch_token() or ""
 BOT_AUTOSTART = True
 NOTIFY_ON_ATTACK = True
-NOTIFY_CHANNEL = ""
+NOTIFY_CHANNEL = "1485046499355267184"
 OWNER_ID = ""
 
 BLOCK_WIN_KEY = True
