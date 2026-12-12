@@ -2338,12 +2338,13 @@ class GUI:
     def _spin(self, i, total):
         if self.done:
             return
+        frames = "|/-\\"
         if i >= total:
             self._verifying = False
             self.status.config(text="pago en revision -> la clave se entrega al confirmar", fg=RD)
             self._focus_entry()
             return
-        self.status.config(text=f"verificando {'|/-\\'[i % 4]}", fg=RD_DIM)
+        self.status.config(text=f"verificando {frames[i % 4]}", fg=RD_DIM)
         self.root.after(170, lambda: self._spin(i + 1, total))
 
     def _blink(self):
